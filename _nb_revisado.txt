@@ -1,0 +1,296 @@
+========== CELDA 0 [markdown] ==========
+# Seguridad Integral - Pichincha
+
+Datos mensuales de delitos (enero 2014 - 2026) para la provincia de Pichincha.
+
+- Fuente: `Seguridad_integral_Pichincha.xlsx`
+- Hojas: **Provincia** (una fila por mes), **Cantones** (una fila por mes y cantón), Guía y Glosario (metadatos).
+- Los CSV ya generados viven en `datos_csv/`.
+
+========== CELDA 1 [code] ==========
+import pandas as pd
+from pathlib import Path
+
+# Base = carpeta del proyecto (el notebook vive en notebooks/)
+BASE = Path.cwd().parent if Path.cwd().name == 'notebooks' else Path.cwd()
+XLSX = BASE / 'Seguridad_integral_Pichincha.xlsx'
+CSV_DIR = BASE / 'datos_csv'
+CSV_DIR.mkdir(exist_ok=True)
+print('Fuente:', XLSX, XLSX.exists())
+print('Hojas:', pd.ExcelFile(XLSX).sheet_names)
+
+
+========== CELDA 2 [code] ==========
+cantones =pd.read_csv('../datos_csv/Cantones.csv')
+provincia =pd.read_csv('../datos_csv/Provincia.csv')
+provincia.columns
+
+
+
+========== CELDA 3 [code] ==========
+cantones = cantones.rename(columns={
+    "Mes": "mes",
+    "Código DPA": "codigo_dpa",
+    "Cantón": "canton",
+    "Homicidios intencionales": "homicidios",
+    "Femicidios": "femicidios",
+    "Denuncias: robo a personas": "robo_personas",
+    "Denuncias: robo de bienes, accesorios y autopartes de vehículos": "robo_bienes",
+    "Denuncias: robo de motos": "robo_motos",
+    "Denuncias: robo de carros": "robo_carros",
+    "Denuncias: robo a domicilio": "robo_domicilio",
+    "Denuncias: robo a unidades económicas": "robo_unidades",
+})
+
+provincia = provincia.rename(columns={
+    "Homicidios intencionales": "homicidios",
+    "Denuncias: robo a personas": "robo_personas",
+    "Denuncias: robo de bienes, accesorios y autopartes de vehículos": "robo_bienes",
+    "Denuncias: robo de motos": "robo_motos",
+    "Denuncias: robo de carros": "robo_carros",
+    "Denuncias: robo a domicilio": "robo_domicilio",
+    "Denuncias: robo a unidades económicas": "robo_unidades",
+})
+
+
+========== CELDA 4 [code] ==========
+provincia.columns
+
+========== CELDA 5 [code] ==========
+print("VAlores nulos de cantones")
+print(cantones.isnull().sum())
+print("VAlores nulos de provincias")
+print(provincia.isnull().sum())
+
+
+========== CELDA 6 [code] ==========
+cantones=cantones.drop('Provincia', axis=1)
+provincia = provincia.drop('Provincia', axis=1)
+
+========== CELDA 7 [code] ==========
+cantones.columns
+
+========== CELDA 8 [code] ==========
+cantones.head()
+
+========== CELDA 9 [code] ==========
+import pandas as pd
+import matplotlib.pyplot as plt
+
+tipos = [c for c in cantones.columns
+         if c not in ("mes", "codigo_dpa", "canton")]
+
+for col in tipos:
+    totales = cantones.groupby("canton")[col].sum().sort_values()
+    totales.plot(kind="barh", figsize=(9, 4),
+                 title=f"{col} por cantón (2014-2026)")
+    plt.xlabel("Total")
+    plt.tight_layout(); plt.show()
+
+
+========== CELDA 10 [code] ==========
+cantones.boxplot(column="homicidios", by="canton", figsize=(10, 4))
+plt.title("Distribución mensual de homicidios por cantón"); plt.show()
+
+========== CELDA 11 [code] ==========
+cantones.describe()
+
+========== CELDA 12 [markdown] ==========
+##Limpiando las columnas
+
+========== CELDA 13 [markdown] ==========
+cantones.columns.tolist()
+
+========== CELDA 14 [markdown] ==========
+## 1. Convertir Excel a CSV
+Una hoja = un CSV:
+
+========== CELDA 15 [code] ==========
+
+
+========== CELDA 16 [code] ==========
+for hoja in pd.ExcelFile(XLSX).sheet_names:
+    df = pd.read_excel(XLSX, sheet_name=hoja)
+    destino = CSV_DIR / f"{hoja.strip().replace(' ', '_')}.csv"
+    df.to_csv(destino, index=False, encoding='utf-8')
+    print(f"{destino.name}: {df.shape[0]} filas x {df.shape[1]} columnas")
+
+========== CELDA 17 [markdown] ==========
+## 2. Explorar los datos
+
+========== CELDA 18 [code] ==========
+provincia = pd.read_csv(CSV_DIR / 'Provincia.csv', parse_dates=['Mes'])
+cantones = pd.read_csv(CSV_DIR / 'Cantones.csv', parse_dates=['Mes'])
+print('Cobertura temporal:', provincia['Mes'].min().date(), '->', provincia['Mes'].max().date())
+print('Cantones de Pichincha:', cantones['Cantón'].unique().tolist())
+provincia.head()
+
+========== CELDA 19 [code] ==========
+cantones.groupby('Cantón')['Homicidios intencionales'].sum().sort_values(ascending=False)
+
+========== CELDA 20 [code] ==========
+
+
+========== CELDA 21 [markdown] ==========
+## 3. Vista rápida de la tendencia
+
+========== CELDA 22 [code] ==========
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(12, 4))
+ax.plot(provincia['Mes'], provincia['Homicidios intencionales'], label='Homicidios intencionales')
+ax.plot(provincia['Mes'], provincia['Femicidios'], label='Femicidios')
+ax.set_title('Pichincha: delitos por mes (2014-2026)')
+ax.set_xlabel('Mes'); ax.set_ylabel('Número de delitos'); ax.legend()
+plt.tight_layout(); plt.show()
+
+========== CELDA 23 [markdown] ==========
+## 4. ¿Qué tipos de robo acumulan más denuncias?
+Comparamos los totales provinciales de enero de 2014 a febrero de 2026. Cada barra representa una modalidad de robo.
+
+========== CELDA 24 [code] ==========
+robos = provincia.filter(like='Denuncias: robo')
+totales = robos.sum().sort_values()
+totales.index = totales.index.str.replace('Denuncias: robo ', '', regex=False)
+ax = totales.plot(kind='barh', figsize=(11, 4), color='steelblue')
+ax.set_title('Pichincha: denuncias acumuladas por tipo de robo')
+ax.set_xlabel('Número de denuncias'); ax.set_ylabel('Tipo de robo')
+ax.bar_label(ax.containers[0], padding=3); ax.margins(x=0.15)
+plt.tight_layout(); plt.show()
+
+========== CELDA 25 [markdown] ==========
+## 5. ¿Cómo cambian los robos de carros y motos?
+Comparamos meses, no totales anuales: de 2026 solo hay datos de enero y febrero.
+
+========== CELDA 26 [code] ==========
+vehiculos = provincia.set_index('Mes')[['Denuncias: robo de carros', 'Denuncias: robo de motos']].sort_index()
+ax = vehiculos.plot(figsize=(12, 4), color=['steelblue', 'darkorange'])
+ax.set_title('Pichincha: denuncias mensuales por robo de carros y motos')
+ax.set_xlabel('Mes'); ax.set_ylabel('Denuncias por mes'); ax.legend(['Carros', 'Motos'])
+plt.tight_layout(); plt.show()
+
+========== CELDA 27 [markdown] ==========
+## 6. ¿Qué parte de los robos a personas se registra en Quito?
+Para cada año completo comparamos Quito con los otros siete cantones juntos. El porcentaje muestra dónde se registraron las denuncias; no mide el riesgo por habitante.
+
+========== CELDA 28 [code] ==========
+personas = cantones[['Mes', 'Cantón', 'Denuncias: robo a personas']].copy()
+personas['Año'] = personas['Mes'].dt.year
+personas['Zona'] = personas['Cantón'].map(lambda canton: 'Quito' if canton == 'Quito' else 'Otros siete cantones')
+meses_por_zona = personas.groupby(['Año', 'Cantón'])['Mes'].nunique().unstack()
+anios_completos = meses_por_zona.index[meses_por_zona.eq(12).all(axis=1)]
+por_zona = personas.groupby(['Año', 'Zona'])['Denuncias: robo a personas'].sum().unstack().loc[anios_completos]
+porcentaje = por_zona.div(por_zona.sum(axis=1), axis=0) * 100
+ax = porcentaje[['Quito', 'Otros siete cantones']].plot(kind='bar', stacked=True, figsize=(11, 4), rot=0,
+                                                        color=['steelblue', 'sandybrown'])
+ax.set_title('Robos a personas: distribución anual de las denuncias en Pichincha')
+ax.set_xlabel('Año completo'); ax.set_ylabel('Porcentaje de denuncias'); ax.set_ylim(0, 100)
+ax.legend(loc='upper left', bbox_to_anchor=(1, 1))
+plt.tight_layout(); plt.show()
+
+========== CELDA 29 [markdown] ==========
+## 7. ¿Qué tipo de delito tiene más registros en Pichincha?
+Comparamos los ocho indicadores entre enero de 2014 y febrero de 2026. Los robos se cuentan como denuncias; los homicidios y femicidios, como casos registrados. No sumamos los indicadores ni estimamos delitos no denunciados.
+
+========== CELDA 30 [code] ==========
+etiquetas = {
+    'Homicidios intencionales': 'Homicidios intencionales',
+    'Femicidios': 'Femicidios',
+    'Denuncias: robo a personas': 'Robo a personas',
+    'Denuncias: robo de bienes, accesorios y autopartes de vehículos': 'Robo de bienes y autopartes de vehículos',
+    'Denuncias: robo de motos': 'Robo de motos',
+    'Denuncias: robo de carros': 'Robo de carros',
+    'Denuncias: robo a domicilio': 'Robo a domicilio',
+    'Denuncias: robo a unidades económicas': 'Robo a unidades económicas',
+}
+totales = provincia[list(etiquetas)].sum().rename(index=etiquetas).sort_values()
+ax = totales.plot.barh(figsize=(11, 5), color=['#97b8ca'] * (len(totales)-1) + ['#14627c'])
+ax.bar_label(ax.containers[0], labels=[f'{v:,}'.replace(',', '.') for v in totales], padding=4)
+ax.set(title='Pichincha: registros acumulados por tipo de delito', xlabel='Denuncias o casos registrados', ylabel='')
+ax.margins(x=0.15); plt.tight_layout(); plt.show()
+print(f'Mayor total: {totales.idxmax()} ({totales.max()} registros).')
+
+========== CELDA 31 [markdown] ==========
+## 8. ¿Qué cantones tienen más meses con datos atípicos?
+Comparamos cada indicador con su propia historia mensual en el mismo cantón. Un valor es atípico si cae por debajo de Q1 − 1,5 × RIC o por encima de Q3 + 1,5 × RIC (RIC = Q3 − Q1). Contamos cada mes una sola vez aunque tenga varios indicadores atípicos. Si casi todos los valores son cero, incluso un solo caso puede destacar: atípico no significa error ni mayor riesgo.
+
+========== CELDA 32 [code] ==========
+serie = cantones.set_index(['Cantón', 'Mes'])[list(etiquetas)].sort_index()
+por_canton = serie.groupby(level='Cantón')
+q1 = por_canton.transform('quantile', q=0.25)
+q3 = por_canton.transform('quantile', q=0.75)
+ric = q3 - q1
+atipicos = (serie < q1 - 1.5 * ric) | (serie > q3 + 1.5 * ric)
+meses_atipicos = atipicos.any(axis=1).groupby(level='Cantón').sum().sort_values()
+ax = meses_atipicos.plot.barh(figsize=(10, 4.5), color='#a45032')
+ax.bar_label(ax.containers[0], padding=4, fmt='%d'); ax.margins(x=0.13)
+ax.set(title='Meses con al menos un indicador atípico por cantón', xlabel='Número de meses', ylabel='')
+plt.tight_layout(); plt.show()
+print(meses_atipicos.sort_values(ascending=False).to_string())
+
+========== CELDA 33 [markdown] ==========
+## 9. ¿En qué delitos aparecen los datos atípicos de cada cantón?
+Cada casilla cuenta los meses atípicos para un solo indicador. Lee por filas para comparar delitos dentro de un cantón. Una fila puede sumar más meses que en el gráfico 8 porque el mismo mes puede destacar en varios delitos.
+
+========== CELDA 34 [code] ==========
+detalle = atipicos.groupby(level='Cantón').sum().loc[meses_atipicos.index[::-1]]
+fig, ax = plt.subplots(figsize=(11, 6))
+imagen = ax.imshow(detalle, cmap='Blues', aspect='auto', vmin=0)
+ax.set_xticks(range(len(detalle.columns)), ['Homicidios', 'Femicidios', 'Robo a\npersonas', 'Bienes y\nautopartes', 'Robo de\nmotos', 'Robo de\ncarros', 'Robo a\ndomicilio', 'Unidades\neconómicas'])
+ax.set_yticks(range(len(detalle)), detalle.index)
+for fila in range(len(detalle)):
+    for columna in range(len(detalle.columns)):
+        valor = detalle.iloc[fila, columna]
+        ax.text(columna, fila, str(valor), ha='center', va='center',
+                color='white' if valor > detalle.to_numpy().max() * 0.55 else '#18263a')
+ax.set_title('Meses atípicos por cantón y tipo de delito')
+fig.colorbar(imagen, ax=ax, label='Número de meses'); fig.tight_layout(); plt.show()
+print(detalle.stack().nlargest(3).to_string())
+
+========== CELDA 35 [markdown] ==========
+## 10. ¿En qué meses se registran más delitos en cada cantón?
+Distinguimos dos preguntas: **qué mes del calendario tiene el promedio más alto** y **en qué mes y año hubo el máximo observado**. El indicador suma las seis categorías de denuncias de robo y los homicidios intencionales. No se suman los femicidios por separado para evitar un posible doble conteo. Es una medida de registros, no de todos los delitos cometidos.
+
+Para el promedio usamos solo años completos (2014–2025): enero y febrero no tienen más peso por los datos parciales de 2026. Para el máximo sí usamos toda la serie hasta febrero de 2026. Se conservan todos los empates.
+
+========== CELDA 36 [code] ==========
+meses_es = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+indicadores = ['Homicidios intencionales'] + [c for c in cantones if c.startswith('Denuncias: robo')]
+mensual = cantones[['Cantón', 'Mes']].copy()
+mensual['Mes'] = pd.to_datetime(mensual['Mes'])
+assert len(indicadores) == 7 and not cantones[indicadores].isna().any().any()
+assert not mensual.duplicated(['Cantón', 'Mes']).any()
+mensual['Registros'] = cantones[indicadores].sum(axis=1)
+mensual['Año'] = mensual['Mes'].dt.year
+mensual['Número de mes'] = mensual['Mes'].dt.month
+cobertura = mensual.groupby(['Año', 'Cantón'])['Número de mes'].nunique().unstack()
+completos = cobertura.index[cobertura.eq(12).all(axis=1)]
+historia = mensual[mensual['Año'].isin(completos)]
+promedios = historia.groupby(['Cantón', 'Número de mes'])['Registros'].mean().unstack()
+# Matriz de color relativa al máximo de cada fila; las cifras de la tabla son promedios reales.
+relativo = promedios.div(promedios.max(axis=1), axis=0) * 100
+fig, ax = plt.subplots(figsize=(12, 5))
+im = ax.imshow(relativo, aspect='auto', cmap='Blues', vmin=0, vmax=100)
+ax.set_xticks(range(12), [m[:3].capitalize() for m in meses_es]); ax.set_yticks(range(len(promedios)), promedios.index)
+for fila, (_, valores) in enumerate(promedios.iterrows()):
+    for mes in valores.index[valores.eq(valores.max())]:
+        ax.text(mes-1, fila, '●', ha='center', va='center', color='white')
+ax.set_title('Meses con más registros en promedio, por cantón (2014–2025)\nEl punto blanco marca el máximo de cada cantón')
+fig.colorbar(im, ax=ax, label='% del máximo promedio del propio cantón')
+plt.tight_layout(); plt.show()
+
+========== CELDA 37 [code] ==========
+resumen = []
+for canton, proms in promedios.iterrows():
+    serie = mensual[mensual['Cantón'] == canton].sort_values('Mes')
+    picos = serie.loc[serie['Registros'].eq(serie['Registros'].max()), 'Mes']
+    resumen.append({'Cantón': canton,
+                    'Mes de mayor promedio': ', '.join(meses_es[m-1] for m in proms.index[proms.eq(proms.max())]),
+                    'Promedio de registros': round(proms.max(), 1),
+                    'Mes y año del máximo': ', '.join(f'{meses_es[d.month-1]} {d.year}' for d in picos),
+                    'Registros en el máximo': serie['Registros'].max()})
+pd.DataFrame(resumen).set_index('Cantón')
+
+========== CELDA 38 [code] ==========
+
+
